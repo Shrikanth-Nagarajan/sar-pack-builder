@@ -1,0 +1,335 @@
+<title>SAR Pack Builder</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: case queue on the left, one case workspace on the right; evidence and narrative sit side by side so every sentence can be read against its facts. */
+:root {
+  --bg: #f3f6f7; --surface: #ffffff; --sunk: #e9eef0; --ink: #15212a; --muted: #586874; --line: #d5dde2;
+  --accent: #0b5f70; --accent-ink: #ffffff; --accent-soft: #dcecef;
+  --ok: #1d7448; --ok-soft: #e0f1e7; --warn: #8a5a00; --warn-soft: #fbefd3; --err: #ad241c; --err-soft: #fbe3e0; --info: #4d5f6c; --info-soft: #e6ecef;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1519; --surface: #162027; --sunk: #1d2a32; --ink: #e5edf1; --muted: #94a5b0; --line: #2a3841;
+  --accent: #63c6d8; --accent-ink: #06222a; --accent-soft: #173a43;
+  --ok: #62cf93; --ok-soft: #15362a; --warn: #e6b450; --warn-soft: #3a2f12; --err: #f37b72; --err-soft: #41201d; --info: #9fb1bc; --info-soft: #22303a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1519; --surface: #162027; --sunk: #1d2a32; --ink: #e5edf1; --muted: #94a5b0; --line: #2a3841;
+  --accent: #63c6d8; --accent-ink: #06222a; --accent-soft: #173a43;
+  --ok: #62cf93; --ok-soft: #15362a; --warn: #e6b450; --warn-soft: #3a2f12; --err: #f37b72; --err-soft: #41201d; --info: #9fb1bc; --info-soft: #22303a; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); }
+.wrap { max-width: 1320px; margin: 0 auto; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 16px }
+h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.01em }
+h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin: 0 }
+h3 { font-size: 16px; font-weight: 600; margin: 0; text-wrap: balance }
+p { margin: 0 } .mono { font-family: var(--mono); font-variant-numeric: tabular-nums } .muted { color: var(--muted) }
+button, select, input, textarea { font: inherit; color: inherit }
+button { cursor: pointer } :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.top { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; justify-content: space-between }
+.top p { color: var(--muted); max-width: 70ch }
+.tag { display: inline-block; font: 500 11px/1 var(--mono); padding: 4px 6px; border-radius: 3px; background: var(--sunk); color: var(--muted); white-space: nowrap }
+.proof { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 24px }
+.fig b { display: block; font: 500 20px/1.2 var(--mono); font-variant-numeric: tabular-nums } .fig span { color: var(--muted); font-size: 13px }
+details summary { cursor: pointer; color: var(--accent); font-weight: 500 } details > div { padding-top: 10px; display: flex; flex-direction: column; gap: 10px; max-width: 86ch }
+.scroll { overflow-x: auto } table { border-collapse: collapse; width: 100%; font-size: 13px }
+th { text-align: left; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--line); padding: 6px 10px 6px 0; white-space: nowrap }
+td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top } td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap }
+.grid { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 16px; align-items: start }
+.queue { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column; min-width: 0 }
+.queue header { padding: 12px 14px; display: flex; gap: 8px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line) }
+.queue select { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; font-size: 13px }
+#queue { max-height: 1500px; overflow-y: auto }
+.qi { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; padding: 9px 12px 9px 11px }
+.qi:hover { background: var(--sunk) } .qi[aria-current="true"] { border-left-color: var(--accent); background: var(--accent-soft) }
+.qi .n { font-weight: 500; min-width: 0; overflow-wrap: anywhere } .qi .v { font: 500 13px var(--mono) } .qi .m { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; color: var(--muted); font-size: 12px }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--line) } .dot.filed { background: var(--ok) } .dot.closed { background: var(--info) }
+.work { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+.ph { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between }
+.chead { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between }
+.chead dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 } .chead dt { font-size: 12px; color: var(--muted) } .chead dd { margin: 0; font-weight: 500 }
+.chips { display: flex; flex-wrap: wrap; gap: 6px } .chip { font-size: 12px; border: 1px solid var(--line); border-radius: 3px; padding: 2px 7px; background: var(--sunk) } .chip b { font: 500 12px var(--mono); color: var(--accent) }
+.cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; align-items: start }
+.fg { display: flex; flex-direction: column; gap: 4px } .fg > span { font-size: 12px; color: var(--muted); font-weight: 500; padding-top: 6px }
+.fact { display: grid; grid-template-columns: 34px 1fr; gap: 8px; text-align: left; width: 100%; background: none; border: 1px solid transparent; border-radius: 4px; padding: 5px 6px }
+.fact:hover { background: var(--sunk) } .fact.active { border-color: var(--accent); background: var(--accent-soft) } .fact.unused i { color: var(--muted) }
+.fact i { font: 500 12px/1.7 var(--mono); font-style: normal; color: var(--accent) } .fact em { font-style: normal; color: var(--muted); font-size: 12px; white-space: nowrap }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 4px; padding: 6px 11px; font-weight: 500 } .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent) }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) } .btn.pri:hover:not(:disabled) { color: var(--accent-ink); filter: brightness(1.08) } .btn:disabled { opacity: 0.5; cursor: not-allowed }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden } .seg button { border: 0; background: var(--surface); padding: 5px 10px; font-weight: 500 } .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent) }
+.sum { display: flex; flex-wrap: wrap; gap: 6px } .pill { font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 10px } .pill.ok { background: var(--ok-soft); color: var(--ok) } .pill.info { background: var(--info-soft); color: var(--info) } .pill.warn { background: var(--warn-soft); color: var(--warn) } .pill.error { background: var(--err-soft); color: var(--err) }
+.sents { display: flex; flex-direction: column; gap: 2px }
+.sent { display: grid; grid-template-columns: 4px 1fr; gap: 10px; padding: 5px 6px 5px 0; border-radius: 3px } .sent > span { border-radius: 2px; background: var(--ok) }
+.sent.info > span { background: var(--info) } .sent.warn > span { background: var(--warn) } .sent.error > span { background: var(--err) } .sent.error { background: var(--err-soft) } .sent.warn { background: var(--warn-soft) } .sent.hl { outline: 1px solid var(--accent) }
+.sent small { display: block; font-size: 12px; padding-top: 2px } small.error { color: var(--err) } small.warn { color: var(--warn) } small.info { color: var(--info) }
+.cite { font: 500 11px/1 var(--mono); border: 1px solid var(--line); background: var(--surface); color: var(--accent); border-radius: 3px; padding: 2px 4px; margin: 0 1px; vertical-align: 1px }
+textarea { width: 100%; min-height: 190px; resize: vertical; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 10px; line-height: 1.5; font-size: 13px }
+input[type="text"] { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 9px }
+.checks { display: flex; flex-direction: column; gap: 6px; list-style: none; margin: 0; padding: 0 } .checks li { display: grid; grid-template-columns: 20px 1fr; gap: 6px; align-items: start }
+.checks .s { font: 600 13px/1.5 var(--mono) } .s.pass { color: var(--ok) } .s.fail { color: var(--err) } .checks small { color: var(--muted); display: block }
+.banner { border-radius: 4px; padding: 9px 12px; font-weight: 500 } .banner.filed { background: var(--ok-soft); color: var(--ok) } .banner.closed { background: var(--info-soft); color: var(--info) }
+.note { font-size: 12px; color: var(--muted) }
+svg text { font: 11px var(--mono); fill: var(--muted) }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted) } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px }
+tr.flag td:first-child { box-shadow: inset 3px 0 0 var(--warn) } tr.flag td:first-child { padding-left: 8px } .cr { color: var(--ok) } .txwrap { max-height: 340px; overflow: auto }
+.audit { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px } .audit time { font: 12px var(--mono); color: var(--muted); margin-right: 10px }
+@media (max-width: 960px) { .grid, .cols { grid-template-columns: minmax(0, 1fr) } #queue { max-height: 250px } }
+@media (prefers-reduced-motion: no-preference) { .sent, .fact, .qi { transition: background-color 0.12s } }
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <div><h1>SAR Pack Builder</h1><p>Prototype. Takes a monitoring alert, assembles the evidence, drafts the narrative, and checks every sentence of the draft against the source records before an investigator decides.</p></div>
+    <span class="tag">SYNTHETIC DATA · <span id="bank"></span></span>
+  </div>
+
+  <section class="proof" aria-label="Test results">
+    <div class="ph"><h2>What was tested end to end</h2></div>
+    <div class="figs" id="figs"></div>
+    <details><summary>How it was tested, and what it does not prove</summary><div id="method"></div></details>
+  </section>
+
+  <div class="grid">
+    <nav class="queue" aria-label="Case queue">
+      <header><h2>Case queue</h2><select id="rulef" aria-label="Filter by alert rule"></select></header>
+      <div id="queue"></div>
+    </nav>
+    <main class="work">
+      <section class="panel" id="head"></section>
+      <section class="panel"><div class="ph"><h2>Account activity, daily</h2><div class="legend"><span><i style="background:var(--accent)"></i>Credits</span><span><i style="background:var(--muted)"></i>Debits</span><span><i style="background:var(--warn-soft);border:1px solid var(--warn)"></i>Review period</span></div></div><div id="chart"></div></section>
+      <div class="cols">
+        <section class="panel"><div class="ph"><h2>Evidence</h2><span class="note">Select a fact to see its source transactions</span></div><div id="facts"></div></section>
+        <section class="panel">
+          <div class="ph"><h2>Narrative</h2><div class="seg" role="group" aria-label="Document type"><button id="k-sar" aria-pressed="true">SAR narrative</button><button id="k-close" aria-pressed="false">Closure note</button></div></div>
+          <div class="sum" id="sum"></div>
+          <div class="sents" id="sents"></div>
+          <div class="bar"><button class="btn pri" id="b-draft" hidden>Draft with Claude</button><button class="btn" id="b-stop" hidden>Stop</button><button class="btn" id="b-inject">Plant an error</button><button class="btn" id="b-reset">Reset draft</button></div>
+          <p class="note" id="src"></p>
+          <label class="note" for="draft">Edit the draft. Each change is re-checked against the evidence as you type.</label>
+          <textarea id="draft" spellcheck="true"></textarea>
+        </section>
+      </div>
+      <div class="cols">
+        <section class="panel"><div class="ph"><h2>Filing checklist</h2><select id="prof" aria-label="Filing profile"><option value="us">United States · FinCEN SAR</option><option value="uk">United Kingdom · UKFIU SAR</option></select></div><ul class="checks" id="checks"></ul></section>
+        <section class="panel"><div class="ph"><h2>Investigator decision</h2></div><div id="decision"></div><div class="ph"><h2>Audit trail, this session</h2></div><ol class="audit" id="audit"></ol></section>
+      </div>
+      <section class="panel"><div class="ph"><h2>Transactions</h2><span class="note" id="txnote"></span></div><div class="scroll txwrap" id="txns"></div></section>
+    </main>
+  </div>
+</div>
+
+<script>__VERIFIER__</script>
+<script>
+const DATA = __DATA__; const EVAL = __EVAL__; const MODEL = __MODEL__;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const money = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const short = n => n >= 1e6 ? "$" + (n / 1e6).toFixed(2) + "m" : n >= 1e3 ? "$" + Math.round(n / 1e3) + "k" : "$" + Math.round(n);
+const fdate = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const RULES = { R1: "Cash deposits below reporting threshold", R2: "Rapid pass-through of third-party funds", R3: "Wires to higher-risk corridors", R4: "Credits far above declared turnover", R5: "Dormant account reactivated" };
+const LABELS = { STRUCTURING: "Structuring (injected)", STRUCTURING_EVASIVE: "Structuring below the rule band (injected)", MULE: "Money mule (injected)", LAYERING: "Layering through a business (injected)", DORMANT_REACTIVATION: "Dormant account reactivation (injected)", BENIGN_CASH: "Legitimate cash-intensive business", BENIGN_PROPERTY: "Legitimate property sale", BENIGN_COLLECTION: "Legitimate group collection" };
+let cur = 0, activeFact = null, profile = "us", sampleNS = null, dlNS = null, ctl = null, editTimer = null;
+const ST = {};
+function st(c) {
+  if (!ST[c.case_id]) {
+    const m = MODEL[c.customer.id];
+    ST[c.case_id] = { kind: m ? m.kind : "sar", text: m ? m.text : c.draft, source: m ? "model" : "base", audit: [], decision: null, ticks: {}, rationale: "" };
+  }
+  return ST[c.case_id];
+}
+const SRC = { model: "This draft was written by Claude from the fact sheet when the prototype was built. Nothing was edited to make it pass.", base: "This draft was composed directly from the fact sheet without a model, so it passes by construction. Use Draft with Claude for free prose.", live: "This draft was written by Claude just now from the fact sheet.", edited: "Edited by the investigator in this session." };
+function log(c, msg) { st(c).audit.push({ t: new Date(), msg }); }
+
+function renderProof() {
+  const s = DATA.stats, e = EVAL.injected; const hard = ["amount", "count", "date", "name_swap"];
+  const hit = hard.reduce((a, k) => a + e[k].caught, 0), of = hard.reduce((a, k) => a + e[k].of, 0);
+  $("#bank").textContent = DATA.bank;
+  $("#figs").innerHTML = [
+    [s.transactions.toLocaleString("en-GB"), `synthetic transactions across ${s.customers} customers, ${fdate(s.period[0])} to ${fdate(s.period[1])}`],
+    [`${s.alerts} alerts, ${s.cases} cases`, `${s.cases_true} of ${s.labelled_suspicious} planted laundering patterns reached a case; ${s.cases_false} cases are legitimate lookalikes`],
+    [`${hit} of ${of}`, `planted factual errors caught by the checker (wrong amount, count, date or name), ${Math.round(100 * hit / of)}%`],
+    [`0 of ${e.qualitative_claim.of}`, "invented claims with no figure in them caught. This is the checker's known blind spot"]
+  ].map(([b, t]) => `<div class="fig"><b>${b}</b><span>${t}</span></div>`).join("");
+  const names = { amount: "Amount changed", count: "Count changed", date: "Date changed", name_swap: "Name swapped for one from another case", citation_removed: "Citations removed from a sentence with figures", citation_wrong: "Citation pointed at the wrong fact", conclusory_claim: "Sentence asserting guilt or proof added", qualitative_claim: "Invented claim with no figure, date or name added" };
+  $("#method").innerHTML = `<p>The dataset is generated, not real. It contains ordinary customers plus planted structuring, mule, layering and dormant-reactivation patterns, and legitimate lookalikes such as cash-heavy shops and a property sale. Five simple rules stand in for a bank's existing transaction monitoring; they are not the product.</p>
+  <p>For each case the pipeline builds a numbered fact sheet in which every fact points to its source transactions. A draft must cite a fact for every sentence. The checker then extracts each amount, count, date and name from each sentence and confirms it appears in the cited facts.</p>
+  <div class="scroll"><table><thead><tr><th>Error planted in a draft</th><th class="num">Caught</th><th class="num">Planted</th><th class="num">Rate</th></tr></thead><tbody>${Object.keys(names).map(k => `<tr><td>${names[k]}</td><td class="num">${e[k].caught}</td><td class="num">${e[k].of}</td><td class="num">${e[k].pct}%</td></tr>`).join("")}</tbody></table></div>
+  <p>False alarms: ${EVAL.false_flags} across ${EVAL.sentences} sentences of fact-sheet drafts, and ${EVAL.reformatted_false_flags} across ${EVAL.reformatted_sentences} when amounts and dates were rewritten in other formats. On three drafts Claude wrote freely from the fact sheets (31 sentences), the checker raised 1 false alarm: a count the writer derived by counting items in a fact.</p>
+  <p>What this does not prove: that it works on a real bank's data, that it integrates with a real case management system, that investigators would trust it, or that anyone would buy it. The checker cannot judge a claim that carries a citation but contains nothing checkable, so a human still reads every sentence.</p>`;
+}
+
+function renderQueue() {
+  const f = $("#rulef").value;
+  $("#queue").innerHTML = DATA.cases.map((c, i) => {
+    if (f && !c.alerts.some(a => a.rule === f)) return "";
+    const d = st(c).decision;
+    return `<button class="qi" data-i="${i}" aria-current="${i === cur}"><span class="n">${esc(c.customer.name)}</span><span class="v">${short(c.flagged_value)}</span><span class="m"><span class="dot ${d ? d.type : ""}" title="${d ? (d.type === "filed" ? "Approved for filing" : "Closed, no SAR") : "Open"}"></span><span class="mono">${c.case_id}</span>${c.alerts.map(a => `<span class="tag">${a.rule}</span>`).join("")}</span></button>`;
+  }).join("");
+}
+
+function renderHead() {
+  const c = DATA.cases[cur], u = c.customer;
+  $("#head").innerHTML = `<div class="chead"><div><span class="tag">${c.case_id}</span><h3 style="padding-top:6px">${esc(u.name)}</h3><p class="muted">${esc(u.type)} · ${esc(u.occupation)} · customer <span class="mono">${u.id}</span></p></div>
+  <dl><div><dt>Review period</dt><dd>${fdate(c.period[0])} to ${fdate(c.period[1])}</dd></div><div><dt>Flagged value</dt><dd class="mono">${money(c.flagged_value)}</dd></div><div><dt>Declared monthly turnover</dt><dd class="mono">${money(u.expected)}</dd></div><div><dt>KYC risk</dt><dd>${esc(u.risk)}</dd></div></dl></div>
+  <div class="chips">${c.alerts.map(a => `<span class="chip"><b>${a.rule}</b> ${esc(a.name)} · ${a.n} txns · ${short(a.value)}</span>`).join("")}</div>
+  <details><summary>Show what was planted in this account</summary><div><p>${LABELS[c.label] || c.label}. This label exists only because the data is synthetic. It is not shown to the drafting step or the checker.</p></div></details>`;
+}
+
+function renderChart() {
+  const c = DATA.cases[cur], W = 720, H = 170, L = 8, top = 16, mid = 88, half = 66, n = c.daily.length, bw = (W - L * 2) / n;
+  const mx = Math.max(1, ...c.daily.map(d => Math.max(d[0], d[1]))); const day0 = Date.parse(DATA.stats.period[0] + "T00:00:00Z");
+  const di = d => Math.round((Date.parse(d + "T00:00:00Z") - day0) / 864e5); const x = i => L + i * bw;
+  let g = `<rect x="${x(di(c.period[0]))}" y="${top}" width="${(di(c.period[1]) - di(c.period[0]) + 1) * bw}" height="${half * 2 + 12}" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="0.5"/>`;
+  c.daily.forEach((d, i) => {
+    const a = d[0] / mx * half, b = d[1] / mx * half;
+    if (a > 0.3) g += `<rect x="${x(i) + 0.7}" y="${mid - a}" width="${bw - 1.4}" height="${a}" fill="var(--accent)"/>`;
+    if (b > 0.3) g += `<rect x="${x(i) + 0.7}" y="${mid}" width="${bw - 1.4}" height="${b}" fill="var(--muted)"/>`;
+  });
+  g += `<line x1="${L}" x2="${W - L}" y1="${mid}" y2="${mid}" stroke="var(--line)"/>`;
+  [["2026-06-01", "1 Jun"], ["2026-07-01", "1 Jul"], ["2026-08-01", "1 Aug"], ["2026-09-01", "1 Sep"]].forEach(([d, t]) => { g += `<line x1="${x(di(d))}" x2="${x(di(d))}" y1="${mid + half + 6}" y2="${mid + half + 11}" stroke="var(--muted)"/><text x="${x(di(d)) + 3}" y="${H - 2}">${t}</text>`; });
+  g += `<text x="${W - L}" y="11" text-anchor="end">tallest bar ${short(mx)} in one day</text>`;
+  $("#chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Daily credits and debits over the dataset period, with the review period shaded">${g}</svg>`;
+}
+
+function renderFacts() {
+  const c = DATA.cases[cur], used = new Set((st(c).result || { used: [] }).used); let g = "", last = "";
+  for (const f of c.facts) {
+    if (f.group !== last) { if (last) g += "</div>"; g += `<div class="fg"><span>${esc(f.group)}</span>`; last = f.group; }
+    g += `<button class="fact ${activeFact === f.id ? "active" : ""} ${used.has(f.id) ? "" : "unused"}" data-f="${f.id}" aria-pressed="${activeFact === f.id}"><i>${f.id}</i><span>${esc(f.text)} ${f.src.length ? `<em>${f.src.length} source txn${f.src.length > 1 ? "s" : ""}</em>` : ""}</span></button>`;
+  }
+  $("#facts").innerHTML = g + "</div>";
+}
+
+function renderNarr() {
+  const c = DATA.cases[cur], s = st(c); const r = SARV.verify(s.text, c.facts, c.customer); s.result = r;
+  const lab = { ok: "verified", info: "to confirm", warn: "warning", error: "error" };
+  $("#sum").innerHTML = ["ok", "info", "warn", "error"].map(k => `<span class="pill ${k}">${r.counts[k]} ${lab[k]}${k !== "ok" && k !== "info" && r.counts[k] !== 1 ? "s" : ""}</span>`).join("");
+  $("#sents").innerHTML = r.sentences.map(x => `<div class="sent ${x.status} ${activeFact && x.cites.includes(activeFact) ? "hl" : ""}"><span></span><div><p>${esc(x.text).replace(/\[(F\d+(?:\s*,\s*F\d+)*)\]/g, (m, g) => g.split(/\s*,\s*/).map(f => `<button class="cite" data-f="${f}">${f}</button>`).join(""))}</p>${x.issues.map(i => `<small class="${i.sev}">${esc(i.msg)}</small>`).join("")}</div></div>`).join("") || `<p class="muted">The draft is empty.</p>`;
+  $("#src").textContent = SRC[s.source];
+  $("#k-sar").setAttribute("aria-pressed", s.kind === "sar"); $("#k-close").setAttribute("aria-pressed", s.kind === "close");
+  renderFacts(); renderChecks(); renderDecision();
+}
+
+function checklist() {
+  const c = DATA.cases[cur], s = st(c), r = s.result, t = s.text, plain = t.replace(/\[F[\d, F]*\]/g, "");
+  const dates = (plain.match(/\b\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}\b|\b(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}\b|\b\d{4}-\d{2}-\d{2}\b/g) || []).length;
+  const branches = [].concat(...c.facts.map(f => f.ents)); const A = (label, ok, note) => ({ label, state: ok ? "pass" : "fail", note }), M = (id, label, note) => ({ id, label, state: "manual", note });
+  const who = t.includes(c.customer.name) && t.includes(c.customer.id), what = /\$\s?\d/.test(plain), why = /suspect|inconsistent|consistent with|threshold|higher-risk|no source-of-funds|times the declared|times declared/i.test(plain);
+  const common = [A("No unresolved errors in the draft", r.counts.error === 0, r.counts.error ? `${r.counts.error} sentence${r.counts.error > 1 ? "s" : ""} state something the evidence does not support` : ""),
+    A("Every alert on the case is addressed", r.unusedAlerts.length === 0, r.unusedAlerts.length ? "Not cited: " + r.unusedAlerts.join("; ") : "")];
+  if (s.kind === "close") return common.concat([A("Subject identified by name and customer number", who), A("Reason for closing is stated", /consistent with|explained|documented|no indicators|within the declared/i.test(plain), "Looked for an explanation tied to the customer's profile"), M("m-rat", "Investigator has recorded their own rationale", "Required before a no-SAR decision is kept on file")]);
+  if (profile === "us") return common.concat([
+    A("Who: subject identified by name and customer number", who), A("What: amounts involved are stated", what), A("When: the activity is dated", dates >= 2, dates < 2 ? "Fewer than two full dates found" : ""),
+    A("Where: branch, institution or destination named", branches.some(b => b.length > 3 && plain.includes(b)) || plain.includes("Larchmere")), A("Why: reason for suspicion is stated", why, "Looked for a comparison with the customer's profile or a named red flag"),
+    A("How: the method of movement is described", /cash|wire|transfer/i.test(plain)), A("Plain prose, no tables or bullet lists", !/\n\s*[-•*|]/.test(t), "FinCEN's filing instructions say not to put tabular data in the narrative"),
+    A("Within the configured length limit of 17,000 characters", plain.length <= 17000, `${plain.length.toLocaleString("en-GB")} characters`),
+    M("m-dl", "Filing deadline is tracked", "Set per the bank's procedure; the usual rule is 30 calendar days from initial detection"), M("m-ids", "Subject identifiers are complete in the filing system", "Tax ID, address and date of birth live outside this prototype")]);
+  const prior = (c.facts.find(f => /Prior SARs/.test(f.text)) || { nums: [0] }).nums[0];
+  return common.concat([
+    A("Subject identified by name and customer number", who), A("Reason for suspicion is stated clearly", why, "Looked for a comparison with the customer's profile or a named red flag"),
+    A("Value of the suspected criminal property is stated", what), A("The activity is dated", dates >= 2), A("Prior SAR is referenced where one exists", prior === 0 || /prior SAR|previous SAR|reference/i.test(plain), prior ? `${prior} prior SAR on this subject` : "No prior SAR on this subject"),
+    M("m-gl", "Glossary code selected where one applies", "UKFIU guidance asks reporters to use its glossary codes"), M("m-daml", "Decided whether a defence against money laundering is needed", "Only where the firm intends to carry out a prohibited act")]);
+}
+function renderChecks() {
+  const s = st(DATA.cases[cur]); $("#prof").disabled = s.kind === "close";
+  $("#checks").innerHTML = checklist().map(x => x.state === "manual"
+    ? `<li><input type="checkbox" id="${x.id}" ${s.ticks[x.id] ? "checked" : ""}><label for="${x.id}">${esc(x.label)}<small>${esc(x.note || "")}</small></label></li>`
+    : `<li><span class="s ${x.state}" aria-label="${x.state === "pass" ? "Passed" : "Not met"}">${x.state === "pass" ? "✓" : "✕"}</span><span>${esc(x.label)}${x.note && (x.state === "fail" || /character/.test(x.note)) ? `<small>${esc(x.note)}</small>` : ""}</span></li>`).join("");
+}
+
+function renderDecision() {
+  const c = DATA.cases[cur], s = st(c), errs = s.result.counts.error;
+  if (s.decision) {
+    $("#decision").innerHTML = `<div class="banner ${s.decision.type}">${s.decision.type === "filed" ? "Approved for filing" : "Closed, no SAR"} by the investigator at ${s.decision.at.toLocaleTimeString("en-GB")}</div><p style="padding:8px 0">${s.decision.rationale ? "Rationale: " + esc(s.decision.rationale) : "No rationale recorded."}</p><div class="bar"><button class="btn" id="d-reopen">Reopen</button><button class="btn pri" id="d-export">${dlNS ? "Save evidence pack" : "Copy evidence pack"}</button></div><p class="note" id="d-msg"></p>`;
+  } else {
+    $("#decision").innerHTML = `<p class="muted" style="padding-bottom:8px">The tool drafts and checks. A person decides, and their decision and reasons go on the record.</p><label class="note" for="rat">Investigator rationale</label><input type="text" id="rat" value="${esc(s.rationale)}" placeholder="Why this should or should not be reported">
+    <div class="bar" style="padding-top:10px"><button class="btn pri" id="d-file" ${errs || s.kind !== "sar" ? "disabled" : ""}>Approve for filing</button><button class="btn" id="d-close">Close, no SAR</button></div>
+    <p class="note" style="padding-top:6px">${s.kind !== "sar" ? "Switch to the SAR narrative to approve a filing." : errs ? `Approval is blocked until ${errs} error${errs > 1 ? "s are" : " is"} resolved.` : "No errors in the draft. Sentences marked to confirm still need a human read."}</p>`;
+  }
+  $("#audit").innerHTML = s.audit.map(a => `<li><time>${a.t.toLocaleTimeString("en-GB")}</time>${esc(a.msg)}</li>`).join("");
+}
+
+function renderTx() {
+  const c = DATA.cases[cur]; const f = activeFact ? c.facts.find(x => x.id === activeFact) : null; const ids = f && f.src.length ? new Set(f.src) : null;
+  const rows = c.txns.filter(t => !ids || ids.has(t.id));
+  $("#txnote").textContent = ids ? `Showing ${rows.length} source transaction${rows.length !== 1 ? "s" : ""} for ${f.id}. Select the fact again to clear.` : `${rows.length} of ${c.period_txn_count} transactions in the review period: all flagged ones, then the largest others. Flagged rows carry an amber edge.`;
+  $("#txns").innerHTML = `<table><thead><tr><th>Time</th><th>ID</th><th>Type</th><th class="num">Amount</th><th>Counterparty</th><th>Country</th><th>Branch</th></tr></thead><tbody>${rows.map(t => `<tr class="${t.flag ? "flag" : ""}"><td class="mono" style="white-space:nowrap">${t.ts}</td><td class="mono">${t.id}</td><td>${t.ch} ${t.dir}</td><td class="num ${t.dir === "credit" ? "cr" : ""}">${t.dir === "credit" ? "+" : "−"}${money(t.amt).slice(1)}</td><td>${esc(t.cp)}</td><td>${t.cc}</td><td>${esc(t.br)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function open(i) {
+  if (ctl) ctl.abort(); cur = i; activeFact = null; const c = DATA.cases[cur], s = st(c);
+  if (!s.audit.length) { log(c, `Case opened. ${c.facts.length} facts assembled from ${c.period_txn_count} transactions.`); log(c, s.source === "model" ? "Draft loaded (written by Claude at build time)." : "Draft composed from the fact sheet."); const r = SARV.verify(s.text, c.facts, c.customer); log(c, `Checked: ${r.counts.ok} verified, ${r.counts.info} to confirm, ${r.counts.warn} warnings, ${r.counts.error} errors.`); }
+  $("#draft").value = s.text; renderQueue(); renderHead(); renderChart(); renderNarr(); renderTx();
+}
+function setText(text, source, msg) { const c = DATA.cases[cur], s = st(c); s.text = text; s.source = source; $("#draft").value = text; renderNarr(); if (msg) { const r = s.result.counts; log(c, `${msg} Checked: ${r.ok} verified, ${r.info} to confirm, ${r.warn} warnings, ${r.error} errors.`); renderDecision(); } }
+
+function prompt(c, kind) {
+  const facts = c.facts.map(f => `${f.id}: ${f.text}`).join("\n");
+  const job = kind === "sar"
+    ? `Write the narrative section of a suspicious activity report for ${DATA.bank}. Cover who the subject is, what happened, when, where, how the funds moved, and why the activity is suspicious when set against the customer's profile. Report suspicion, never guilt or proof.`
+    : `Write a short closure note recording why the alerts on this customer could be closed without a suspicious activity report, if the facts support that. If the facts do not support closing, say so plainly.`;
+  return `${job}\n\nRules:\n- Use only the facts below. Do not add any figure, date, name, place or event that is not in them.\n- Copy amounts, counts, dates and names exactly as written in the facts.\n- End every sentence with the fact IDs it relies on, in square brackets before the full stop, like [F8] or [F8][F9].\n- One or two closing sentences of judgement may go uncited, as long as they contain no figures, dates or names.\n- Plain prose in one paragraph. No headings, lists or tables. 150 to 260 words.\n- Start directly with the narrative. No preamble.\n\nFACTS\n${facts}`;
+}
+async function draftLive() {
+  const c = DATA.cases[cur], s = st(c), kind = s.kind; ctl = new AbortController(); const mine = ctl;
+  $("#b-draft").disabled = true; $("#b-stop").hidden = false; $("#src").textContent = "Thinking...";
+  try {
+    const res = await sampleNS(prompt(c, kind), { signal: ctl.signal, cache: false, onText: ({ text }) => { if (ctl === mine && DATA.cases[cur] === c) $("#draft").value = text; } });
+    if (DATA.cases[cur] === c) setText(res.text.trim(), "live", `${kind === "sar" ? "SAR narrative" : "Closure note"} drafted by Claude.`); else { s.text = res.text.trim(); s.source = "live"; }
+  } catch (e) {
+    const copy = { cancelled: "Stopped. The previous draft is unchanged.", not_granted: "Drafting with Claude was not allowed for this page.", rate_limited: "Too many requests just now. Wait a minute and try again." };
+    if (DATA.cases[cur] === c) { $("#draft").value = s.text; $("#src").textContent = copy[e && e.code] || "Claude could not draft this time. The previous draft is unchanged."; }
+    if (e && e.code === "not_granted") $("#b-draft").hidden = true;
+  } finally { if (ctl === mine) { ctl = null; $("#b-draft").disabled = false; $("#b-stop").hidden = true; } }
+}
+
+function pack() {
+  const c = DATA.cases[cur], s = st(c), r = s.result, used = new Set(r.used);
+  return JSON.stringify({ case_id: c.case_id, synthetic: true, institution: DATA.bank, subject: c.customer, alerts: c.alerts, review_period: c.period, document: s.kind === "sar" ? "SAR narrative" : "Closure note", filing_profile: s.kind === "sar" ? profile : null,
+    decision: s.decision && { outcome: s.decision.type === "filed" ? "Approved for filing" : "Closed, no SAR", rationale: s.decision.rationale, at: s.decision.at.toISOString() }, narrative: s.text, draft_origin: s.source,
+    sentences: r.sentences.map(x => ({ text: x.text, cites: x.cites, status: x.status, issues: x.issues.map(i => i.msg) })), facts_cited: c.facts.filter(f => used.has(f.id)).map(f => ({ id: f.id, text: f.text, source_transactions: f.src })),
+    checklist: checklist().map(x => ({ item: x.label, state: x.state === "manual" ? (s.ticks[x.id] ? "confirmed by investigator" : "not confirmed") : x.state })), audit_trail: s.audit.map(a => ({ at: a.t.toISOString(), event: a.msg })) }, null, 2);
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return; const c = DATA.cases[cur], s = st(c);
+  if (b.classList.contains("qi")) return open(+b.dataset.i);
+  if (b.dataset.f) { activeFact = activeFact === b.dataset.f ? null : b.dataset.f; renderNarr(); renderTx(); return; }
+  if (b.id === "k-sar" || b.id === "k-close") { const k = b.id === "k-sar" ? "sar" : "close"; if (k !== s.kind) { s.kind = k; log(c, `Document type set to ${k === "sar" ? "SAR narrative" : "closure note"}.`); renderNarr(); } return; }
+  if (b.id === "b-draft") return draftLive();
+  if (b.id === "b-stop") { if (ctl) ctl.abort(); return; }
+  if (b.id === "b-reset") { const m = MODEL[c.customer.id]; s.kind = m ? m.kind : "sar"; return setText(m ? m.text : c.draft, m ? "model" : "base", "Draft reset."); }
+  if (b.id === "b-inject") {
+    const m = s.text.match(/\$\d[\d,]*\.\d\d/); if (!m) return;
+    const v = parseFloat(m[0].replace(/[$,]/g, "")) + 1000; return setText(s.text.replace(m[0], money(v)), "edited", `Test: ${m[0]} changed to ${money(v)} in the draft.`);
+  }
+  if (b.id === "d-file" || b.id === "d-close") { s.decision = { type: b.id === "d-file" ? "filed" : "closed", rationale: s.rationale.trim(), at: new Date() }; log(c, `${b.id === "d-file" ? "Approved for filing" : "Closed, no SAR"} by the investigator.${s.rationale.trim() ? " Rationale: " + s.rationale.trim() : ""}`); renderDecision(); renderQueue(); return; }
+  if (b.id === "d-reopen") { s.decision = null; log(c, "Case reopened."); renderDecision(); renderQueue(); return; }
+  if (b.id === "d-export") {
+    const data = pack(), msg = $("#d-msg");
+    if (dlNS) { try { await dlNS.save({ filename: `${c.case_id}-evidence-pack.json`, data }); msg.textContent = "Saved."; log(c, "Evidence pack saved."); } catch (err) { msg.textContent = err && err.code === "declined" ? "Not saved." : "This view cannot save files. Copy the pack instead."; if (!(err && err.code === "declined")) { dlNS = null; renderDecision(); } } }
+    else { try { await navigator.clipboard.writeText(data); msg.textContent = "Copied to the clipboard as JSON."; log(c, "Evidence pack copied."); } catch (err) { msg.textContent = "Copy was blocked in this view."; } }
+    $("#audit").innerHTML = s.audit.map(a => `<li><time>${a.t.toLocaleTimeString("en-GB")}</time>${esc(a.msg)}</li>`).join("");
+  }
+});
+$("#draft").addEventListener("input", e => {
+  if (ctl) return; const c = DATA.cases[cur], s = st(c); s.text = e.target.value; s.source = "edited"; renderNarr();
+  clearTimeout(editTimer); editTimer = setTimeout(() => { const r = s.result.counts; log(c, `Draft edited by the investigator. Checked: ${r.ok} verified, ${r.info} to confirm, ${r.warn} warnings, ${r.error} errors.`); if (DATA.cases[cur] === c) renderDecision(); }, 1200);
+});
+document.addEventListener("input", e => { if (e.target.id === "rat") st(DATA.cases[cur]).rationale = e.target.value; });
+document.addEventListener("change", e => {
+  const c = DATA.cases[cur], s = st(c);
+  if (e.target.id === "rulef") renderQueue();
+  if (e.target.id === "prof") { profile = e.target.value; log(c, `Filing profile set to ${profile === "us" ? "United States, FinCEN" : "United Kingdom, UKFIU"}.`); renderChecks(); renderDecision(); }
+  if (e.target.type === "checkbox" && e.target.closest("#checks")) { s.ticks[e.target.id] = e.target.checked; log(c, `${e.target.checked ? "Confirmed" : "Unconfirmed"}: ${e.target.nextElementSibling.firstChild.textContent}.`); renderDecision(); }
+});
+$("#rulef").innerHTML = `<option value="">All alerts</option>` + Object.keys(RULES).map(k => `<option value="${k}">${k} · ${DATA.stats.alerts_by_rule[k] || 0}</option>`).join("");
+renderProof(); open(Math.max(0, DATA.cases.findIndex(c => MODEL[c.customer.id] && MODEL[c.customer.id].kind === "sar")));
+if (window.claude && window.claude.use) {
+  window.claude.use("sample").then(ns => { sampleNS = ns; $("#b-draft").hidden = !ns; });
+  window.claude.use("downloads").then(ns => { dlNS = ns; if (st(DATA.cases[cur]).decision) renderDecision(); });
+}
+</script>
