@@ -4,7 +4,8 @@ Alert to evidence sheet to cited SAR narrative, with every sentence checked agai
 
 By Shri Nagarajan.
 
-**Try it:** open `index.html` in a browser, or the live page at https://shrikanth-nagarajan.github.io/sar-pack-builder/ once GitHub Pages is on. No install, no build, all data inlined.
+- **Clickable prototype:** https://shrikanth-nagarajan.github.io/sar-pack-builder/ (or open `index.html`; no install, all data inlined)
+- **One-page brief:** https://shrikanth-nagarajan.github.io/sar-pack-builder/brief.html
 
 ## Run it
 
