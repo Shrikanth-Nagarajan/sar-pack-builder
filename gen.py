@@ -25,7 +25,7 @@ def cname(suffix=None):
 
 customers, txns = [], []
 tid = [0]
-def tx(c, ts, direction, channel, amount, cp, country="US", branch="", memo=""):
+def tx(c, ts, direction, channel, amount, cp, country="GB", branch="", memo=""):
     if not (START <= ts < END): return
     tid[0] += 1
     txns.append(dict(txn_id=f"T{tid[0]:06d}", ts=ts.strftime("%Y-%m-%d %H:%M"), customer_id=c["customer_id"], direction=direction,
@@ -108,7 +108,7 @@ def inj_struct(evasive=False):
         tx(c, rts(d0 + int(i * R.uniform(1.0, 1.9)), 9, 16), "credit", "cash", a, "Cash deposit", branch=R.choice(br), memo="Cash deposit")
     ben = pname(); k = R.choice([1, 2])
     for j in range(k):
-        tx(c, rts(d0 + 20 + j), "debit", "wire", round(tot * 0.92 / k, -2), ben, country=R.choice(list(HIGH_RISK) + ["US", "US"]), memo="Family support")
+        tx(c, rts(d0 + 20 + j), "debit", "international", round(tot * 0.92 / k, -2), ben, country=R.choice(list(HIGH_RISK) + ["US", "US"]), memo="Family support")
 def inj_mule(evasive=False):
     c = add_customer("Individual", R.choice(["Student", "Warehouse operative", "Unemployed"]), R.choice([1200, 1800, 2400]),
                      label="MULE_EVASIVE" if evasive else "MULE", onboard_days_ago=R.randint(10, 55), risk="Low")
@@ -133,14 +133,14 @@ def inj_layer():
         for k in range(R.randint(1, 2)):
             b = R.choice(bens); part = round(left / (2 - k) if k == 0 and R.random() < 0.5 else left, -3)
             if part <= 0: break
-            tx(c, rts(d + R.randint(1, 3), 9, 16), "debit", "wire", part, b[0], country=b[1], memo="Goods payment"); left -= part
+            tx(c, rts(d + R.randint(1, 3), 9, 16), "debit", "international", part, b[0], country=b[1], memo="Goods payment"); left -= part
 def inj_dormant():
     c = add_customer("Individual", R.choice(["Retired", "Self-employed"]), 2500, label="DORMANT_REACTIVATION", onboard_days_ago=R.randint(900, 3000))
     d0 = R.randint(72, 100); tot = 0
     for i in range(R.randint(2, 4)):
         a = round(R.uniform(15000, 60000), -2); tot += a
         tx(c, rts(d0 + i), "credit", "transfer", a, cname(), memo="Loan")
-    tx(c, rts(d0 + 5), "debit", "wire", round(tot * 0.95, -2), pname(), country=R.choice(list(HIGH_RISK)), memo="Investment")
+    tx(c, rts(d0 + 5), "debit", "international", round(tot * 0.95, -2), pname(), country=R.choice(list(HIGH_RISK)), memo="Investment")
 for _ in range(8): inj_struct()
 for _ in range(2): inj_struct(True)
 for _ in range(8): inj_mule()

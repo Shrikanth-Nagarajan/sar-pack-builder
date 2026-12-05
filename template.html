@@ -113,7 +113,7 @@ tr.flag td:first-child { box-shadow: inset 3px 0 0 var(--warn) } tr.flag td:firs
         </section>
       </div>
       <div class="cols">
-        <section class="panel"><div class="ph"><h2>Filing checklist</h2><select id="prof" aria-label="Filing profile"><option value="us">United States · FinCEN SAR</option><option value="uk">United Kingdom · UKFIU SAR</option></select></div><ul class="checks" id="checks"></ul></section>
+        <section class="panel"><div class="ph"><h2>Filing checklist</h2><select id="prof" aria-label="Filing profile"><option value="uk">United Kingdom · UKFIU SAR</option><option value="us">United States · FinCEN SAR</option></select></div><ul class="checks" id="checks"></ul></section>
         <section class="panel"><div class="ph"><h2>Investigator decision</h2></div><div id="decision"></div><div class="ph"><h2>Audit trail, this session</h2></div><ol class="audit" id="audit"></ol></section>
       </div>
       <section class="panel"><div class="ph"><h2>Transactions</h2><span class="note" id="txnote"></span></div><div class="scroll txwrap" id="txns"></div></section>
@@ -126,12 +126,12 @@ tr.flag td:first-child { box-shadow: inset 3px 0 0 var(--warn) } tr.flag td:firs
 const DATA = __DATA__; const EVAL = __EVAL__; const MODEL = __MODEL__;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const money = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const short = n => n >= 1e6 ? "$" + (n / 1e6).toFixed(2) + "m" : n >= 1e3 ? "$" + Math.round(n / 1e3) + "k" : "$" + Math.round(n);
+const money = n => "£" + n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const short = n => n >= 1e6 ? "£" + (n / 1e6).toFixed(2) + "m" : n >= 1e3 ? "£" + Math.round(n / 1e3) + "k" : "£" + Math.round(n);
 const fdate = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const RULES = { R1: "Cash deposits below reporting threshold", R2: "Rapid pass-through of third-party funds", R3: "Wires to higher-risk corridors", R4: "Credits far above declared turnover", R5: "Dormant account reactivated" };
+const RULES = { R1: "Cash deposits just under £10,000", R2: "Rapid pass-through of third-party funds", R3: "International payments to higher-risk jurisdictions", R4: "Credits far above declared turnover", R5: "Dormant account reactivated" };
 const LABELS = { STRUCTURING: "Structuring (injected)", STRUCTURING_EVASIVE: "Structuring below the rule band (injected)", MULE: "Money mule (injected)", LAYERING: "Layering through a business (injected)", DORMANT_REACTIVATION: "Dormant account reactivation (injected)", BENIGN_CASH: "Legitimate cash-intensive business", BENIGN_PROPERTY: "Legitimate property sale", BENIGN_COLLECTION: "Legitimate group collection" };
-let cur = 0, activeFact = null, profile = "us", sampleNS = null, dlNS = null, ctl = null, editTimer = null;
+let cur = 0, activeFact = null, profile = "uk", sampleNS = null, dlNS = null, ctl = null, editTimer = null;
 const ST = {};
 function st(c) {
   if (!ST[c.case_id]) {
@@ -217,14 +217,14 @@ function checklist() {
   const c = DATA.cases[cur], s = st(c), r = s.result, t = s.text, plain = t.replace(/\[F[\d, F]*\]/g, "");
   const dates = (plain.match(/\b\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}\b|\b(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}\b|\b\d{4}-\d{2}-\d{2}\b/g) || []).length;
   const branches = [].concat(...c.facts.map(f => f.ents)); const A = (label, ok, note) => ({ label, state: ok ? "pass" : "fail", note }), M = (id, label, note) => ({ id, label, state: "manual", note });
-  const who = t.includes(c.customer.name) && t.includes(c.customer.id), what = /\$\s?\d/.test(plain), why = /suspect|inconsistent|consistent with|threshold|higher-risk|no source-of-funds|times the declared|times declared/i.test(plain);
-  const common = [A("No unresolved errors in the draft", r.counts.error === 0, r.counts.error ? `${r.counts.error} sentence${r.counts.error > 1 ? "s" : ""} state something the evidence does not support` : ""),
+  const who = t.includes(c.customer.name) && t.includes(c.customer.id), what = /£\s?\d/.test(plain), why = /suspect|inconsistent|consistent with|threshold|higher-risk|no source-of-funds|times the declared|times declared/i.test(plain);
+  const common = [A("No unresolved errors in the draft", r.counts.error === 0, r.counts.error ? `${r.counts.error} sentence${r.counts.error > 1 ? "s state" : " states"} something the evidence does not support` : ""),
     A("Every alert on the case is addressed", r.unusedAlerts.length === 0, r.unusedAlerts.length ? "Not cited: " + r.unusedAlerts.join("; ") : "")];
   if (s.kind === "close") return common.concat([A("Subject identified by name and customer number", who), A("Reason for closing is stated", /consistent with|explained|documented|no indicators|within the declared/i.test(plain), "Looked for an explanation tied to the customer's profile"), M("m-rat", "Investigator has recorded their own rationale", "Required before a no-SAR decision is kept on file")]);
   if (profile === "us") return common.concat([
     A("Who: subject identified by name and customer number", who), A("What: amounts involved are stated", what), A("When: the activity is dated", dates >= 2, dates < 2 ? "Fewer than two full dates found" : ""),
     A("Where: branch, institution or destination named", branches.some(b => b.length > 3 && plain.includes(b)) || plain.includes("Larchmere")), A("Why: reason for suspicion is stated", why, "Looked for a comparison with the customer's profile or a named red flag"),
-    A("How: the method of movement is described", /cash|wire|transfer/i.test(plain)), A("Plain prose, no tables or bullet lists", !/\n\s*[-•*|]/.test(t), "FinCEN's filing instructions say not to put tabular data in the narrative"),
+    A("How: the method of movement is described", /cash|international|transfer|wire/i.test(plain)), A("Plain prose, no tables or bullet lists", !/\n\s*[-•*|]/.test(t), "FinCEN's filing instructions say not to put tabular data in the narrative"),
     A("Within the configured length limit of 17,000 characters", plain.length <= 17000, `${plain.length.toLocaleString("en-GB")} characters`),
     M("m-dl", "Filing deadline is tracked", "Set per the bank's procedure; the usual rule is 30 calendar days from initial detection"), M("m-ids", "Subject identifiers are complete in the filing system", "Tax ID, address and date of birth live outside this prototype")]);
   const prior = (c.facts.find(f => /Prior SARs/.test(f.text)) || { nums: [0] }).nums[0];
@@ -303,8 +303,8 @@ document.addEventListener("click", async e => {
   if (b.id === "b-stop") { if (ctl) ctl.abort(); return; }
   if (b.id === "b-reset") { const m = MODEL[c.customer.id]; s.kind = m ? m.kind : "sar"; return setText(m ? m.text : c.draft, m ? "model" : "base", "Draft reset."); }
   if (b.id === "b-inject") {
-    const m = s.text.match(/\$\d[\d,]*\.\d\d/); if (!m) return;
-    const v = parseFloat(m[0].replace(/[$,]/g, "")) + 1000; return setText(s.text.replace(m[0], money(v)), "edited", `Test: ${m[0]} changed to ${money(v)} in the draft.`);
+    const m = s.text.match(/£\d[\d,]*\.\d\d/); if (!m) return;
+    const v = parseFloat(m[0].replace(/[£,]/g, "")) + 1000; return setText(s.text.replace(m[0], money(v)), "edited", `Test: ${m[0]} changed to ${money(v)} in the draft.`);
   }
   if (b.id === "d-file" || b.id === "d-close") { s.decision = { type: b.id === "d-file" ? "filed" : "closed", rationale: s.rationale.trim(), at: new Date() }; log(c, `${b.id === "d-file" ? "Approved for filing" : "Closed, no SAR"} by the investigator.${s.rationale.trim() ? " Rationale: " + s.rationale.trim() : ""}`); renderDecision(); renderQueue(); return; }
   if (b.id === "d-reopen") { s.decision = null; log(c, "Case reopened."); renderDecision(); renderQueue(); return; }

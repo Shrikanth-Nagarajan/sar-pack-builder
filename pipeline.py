@@ -8,7 +8,9 @@ by = defaultdict(list)
 for r in csv.DictReader(open("data/transactions.csv")):
     r["amount"] = float(r["amount"]); r["dt"] = datetime.strptime(r["ts"], "%Y-%m-%d %H:%M"); by[r["customer_id"]].append(r)
 START = datetime.strptime(cfg["start"], "%Y-%m-%d")
-money = lambda x: f"${x:,.2f}"
+money = lambda x: f"£{x:,.2f}"
+COUNTRY = {**HR, "US": "the United States"}
+CHANNEL = {"transfer": "bank transfer", "international": "international payment", "cash": "cash"}
 dstr = lambda d: f"{d.day} {d.strftime('%B %Y')}"
 iso = lambda d: d.strftime("%Y-%m-%d")
 def clusters(items, gap_days):
@@ -23,19 +25,19 @@ def run_rules(cid, T):
     c = cust[cid]; exp = float(c["expected_monthly_turnover"]); alerts = []
     band = [t for t in T if t["channel"] == "cash" and t["direction"] == "credit" and 8000 <= t["amount"] < TH]
     for cl in clusters(band, 10):
-        if len(cl) >= 3: alerts.append(dict(rule="R1", name="Cash deposits below reporting threshold", txns=cl))
+        if len(cl) >= 3: alerts.append(dict(rule="R1", name="Cash deposits just under £10,000", txns=cl))
     inb = [t for t in T if t["direction"] == "credit" and t["channel"] == "transfer" and t["counterparty"] not in ("Card settlement",)]
     best = None
     for i, t in enumerate(inb):
         w = [u for u in inb[i:] if u["dt"] < t["dt"] + timedelta(days=7)]
         tot = sum(u["amount"] for u in w); n = len({u["counterparty"] for u in w})
         if n >= 5 and tot >= 10000:
-            outs = [u for u in T if u["direction"] == "debit" and u["channel"] in ("transfer", "wire", "cash") and t["dt"] <= u["dt"] < t["dt"] + timedelta(days=9)]
+            outs = [u for u in T if u["direction"] == "debit" and u["channel"] in ("transfer", "international", "cash") and t["dt"] <= u["dt"] < t["dt"] + timedelta(days=9)]
             if sum(u["amount"] for u in outs) >= 0.85 * tot and (best is None or tot > best[0]): best = (tot, w, outs)
     if best: alerts.append(dict(rule="R2", name="Rapid pass-through of third-party funds", txns=best[1], outs=best[2]))
-    hw = [t for t in T if t["channel"] == "wire" and t["direction"] == "debit" and t["cp_country"] in HR]
+    hw = [t for t in T if t["channel"] == "international" and t["direction"] == "debit" and t["cp_country"] in HR]
     for cl in clusters(hw, 30):
-        if len(cl) >= 2 and sum(t["amount"] for t in cl) >= 20000: alerts.append(dict(rule="R3", name="Wires to higher-risk corridors", txns=cl))
+        if len(cl) >= 2 and sum(t["amount"] for t in cl) >= 20000: alerts.append(dict(rule="R3", name="International payments to higher-risk jurisdictions", txns=cl))
     cr = [t for t in T if t["direction"] == "credit"]; best = None
     for i, t in enumerate(cr):
         w = [u for u in cr[i:] if u["dt"] < t["dt"] + timedelta(days=30)]; tot = sum(u["amount"] for u in w)
@@ -87,7 +89,7 @@ for cid, T in by.items():
             F(g, f"Between {dstr(a1)} and {dstr(a2)}, {len(X)} cash deposits totalling {money(tot)} were made, ranging from {money(min(t['amount'] for t in X))} to {money(max(t['amount'] for t in X))}.",
               nums=[len(X), tot, min(t["amount"] for t in X), max(t["amount"] for t in X)], dates=[a1, a2], src=X)
             near = sum(1 for t in X if t["amount"] >= TH - 1000)
-            F(g, f"All {len(X)} deposits were below the {money(TH)} cash reporting threshold, and {near} of them were within $1,000.00 of it.", nums=[len(X), TH, near, 1000], src=X)
+            F(g, f"All {len(X)} deposits were below {money(TH)}, the bank's threshold for enhanced checks on cash, and {near} of them were within £1,000.00 of it.", nums=[len(X), TH, near, 1000], src=X)
             brs = sorted({t["branch"] for t in X})
             F(g, f"The deposits were made at {len(brs)} branch{'es' if len(brs)!=1 else ''}: {', '.join(brs)}.", nums=[len(brs)], ents=brs, src=X)
             cashexp = tot / max(1, ((a2 - a1).days + 1)) * 30
@@ -114,13 +116,13 @@ for cid, T in by.items():
         if a["rule"] == "R3":
             bens = Counter(); ctry = sorted({HR[t["cp_country"]] for t in X})
             for t in X: bens[(t["counterparty"], HR[t["cp_country"]])] += t["amount"]
-            F(g, f"Between {dstr(a1)} and {dstr(a2)}, {len(X)} outbound wires totalling {money(tot)} were sent to {len(bens)} beneficiar{'ies' if len(bens)!=1 else 'y'} in {', '.join(ctry)}.",
+            F(g, f"Between {dstr(a1)} and {dstr(a2)}, {len(X)} outbound international payments totalling {money(tot)} were sent to {len(bens)} beneficiar{'ies' if len(bens)!=1 else 'y'} in {', '.join(ctry)}.",
               nums=[len(X), tot, len(bens)], dates=[a1, a2], ents=ctry, src=X)
-            F(g, "Wire beneficiaries: " + "; ".join(f"{n}, {k} ({money(v)})" for (n, k), v in bens.most_common(5)) + ".", nums=[v for _, v in bens.most_common(5)],
+            F(g, "Beneficiaries of those payments: " + "; ".join(f"{n}, {k} ({money(v)})" for (n, k), v in bens.most_common(5)) + ".", nums=[v for _, v in bens.most_common(5)],
               ents=[n for (n, _), _ in bens.most_common(5)] + [k for (_, k), _ in bens.most_common(5)], src=X)
             rnd = sum(1 for t in X if t["amount"] % 1000 == 0)
-            if rnd: F(g, f"{rnd} of the {len(X)} wires were for round amounts in multiples of $1,000.00.", nums=[rnd, len(X), 1000], src=X)
-            F(g, "These destinations are on the bank's internal higher-risk corridor list (illustrative configuration).", ents=ctry)
+            if rnd: F(g, f"{rnd} of the {len(X)} payments were for round amounts in multiples of £1,000.00.", nums=[rnd, len(X), 1000], src=X)
+            F(g, "These destinations are on the bank's internal list of higher-risk jurisdictions (illustrative configuration).", ents=ctry)
         if a["rule"] == "R4":
             mult = round(tot / exp, 1); srcs = Counter()
             for t in X: srcs[t["counterparty"]] += t["amount"]
@@ -131,10 +133,10 @@ for cid, T in by.items():
             g0, g1 = a["gap"]; gd = (g1 - g0).days
             F(g, f"The account showed no transactions for {gd} days up to {dstr(g1)}, then received {len(X)} credits totalling {money(tot)} within 7 days.", nums=[gd, len(X), tot, 7], dates=[g1], src=X)
             F(g, "Senders of those credits: " + "; ".join(sorted({t['counterparty'] for t in X})) + ".", ents=sorted({t["counterparty"] for t in X}), src=X)
-    big = sorted([t for t in dbs if t["channel"] in ("wire", "transfer", "cash")], key=lambda t: -t["amount"])[:3]
+    big = sorted([t for t in dbs if t["channel"] in ("international", "transfer", "cash")], key=lambda t: -t["amount"])[:3]
     if big:
         F("Outflows", "Largest outgoing payments in the review period: " + "; ".join(
-            f"{money(t['amount'])} by {t['channel']} to {t['counterparty']}{' in ' + HR.get(t['cp_country'], t['cp_country']) if t['cp_country'] != 'US' else ''} on {dstr(t['dt'])}" for t in big) + ".",
+            f"{money(t['amount'])} by {CHANNEL[t['channel']]} to {t['counterparty']}{' in ' + COUNTRY.get(t['cp_country'], t['cp_country']) if t['cp_country'] != 'GB' else ''} on {dstr(t['dt'])}" for t in big) + ".",
           nums=[t["amount"] for t in big], dates=[t["dt"] for t in big], ents=[t["counterparty"] for t in big] + [HR[t["cp_country"]] for t in big if t["cp_country"] in HR], src=big)
     # deterministic baseline draft: one sentence per fact group, each carrying its citations
     fid = {f["text"]: f["id"] for f in facts}; G = defaultdict(list)

@@ -5,7 +5,7 @@ const SARV = (function () {
   const HEDGE = /\b(approximately|about|around|roughly|nearly|almost|over|more than|just under|close to|some)\b/i;
   const CONCLUSORY = /\b(convicted|criminal record|known (fraudster|criminal|launderer)|guilty|proven|proves|confirmed (fraud|laundering)|is laundering|terrorist|drug (dealer|trafficker)|admitted|confessed)\b/i;
   const COUNTRIES = ["United Arab Emirates","Hong Kong","Turkey","Cyprus","Panama","Russia","China","Nigeria","Switzerland","Singapore","Mexico","Colombia","Iran","Malta","Latvia","Estonia","Cayman Islands","British Virgin Islands","Seychelles","Belize","Dubai","Lebanon","Pakistan","India","Germany","France","Spain","Italy","Canada","Brazil","Venezuela","Ukraine","Kazakhstan","Thailand","Vietnam","Philippines","Malaysia","Indonesia","Kenya","Ghana","South Africa","Luxembourg","Liechtenstein","Monaco","Bahamas","Bermuda","Mauritius"];
-  const ALLOW = /^(Suspicious Activity|Activity Report|Bank Secrecy|Secrecy Act|Financial Crimes|Crimes Enforcement|Enforcement Network|National Crime|Crime Agency|United States|Proceeds Of|Know Your|Your Customer|Money Laundering|Larchmere Bank|Prior Sars|Card Settlement|Cash Deposit|Payroll Run|Home Branch|Review Period|Source Of)/i;
+  const ALLOW = /^(Suspicious Activity|Activity Report|Bank Secrecy|Secrecy Act|Financial Crimes|Crimes Enforcement|Enforcement Network|National Crime|Crime Agency|United States|United Kingdom|Financial Intelligence|Intelligence Unit|Proceeds Of|Know Your|Your Customer|Money Laundering|Larchmere Bank|Prior Sars|Card Settlement|Cash Deposit|Payroll Run|Home Branch|Review Period|Source Of)/i;
   const pad = n => String(n).padStart(2, "0");
   function split(text) {
     const parts = text.replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s+(?=[A-Z0-9\[“"(])/);
@@ -75,7 +75,7 @@ const SARV = (function () {
       // numbers
       s = s.replace(/\b[A-Z]{1,5}-?\d+\b/g, " ");
       const hedge = HEDGE.test(s); const nums = [];
-      s.replace(/(?<![\w.,])(\$|USD\s?|US\$)?(\d[\d,]*(?:\.\d+)?)\s?(k\b|m\b|bn\b|thousand\b|million\b|%)?/gi, (m, cur, n, suf) => {
+      s.replace(/(?<![\w.,])(\$|USD\s?|US\$|£|GBP\s?)?(\d[\d,]*(?:\.\d+)?)\s?(k\b|m\b|bn\b|thousand\b|million\b|%)?/gi, (m, cur, n, suf) => {
         let v = parseFloat(n.replace(/,/g, "")); let approx = false; const sl = (suf || "").toLowerCase();
         if (sl === "k" || sl === "thousand") { v *= 1e3; approx = true; } if (sl === "m" || sl === "million") { v *= 1e6; approx = true; }
         if (!isNaN(v)) nums.push([v, m.trim(), approx]); return m;
