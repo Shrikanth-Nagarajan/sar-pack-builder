@@ -2,6 +2,10 @@
 
 Alert to evidence sheet to cited SAR narrative, with every sentence checked against source transactions before an investigator decides. All data is synthetic.
 
+By Shri Nagarajan.
+
+**Try it:** open `index.html` in a browser, or the live page at https://shrikanth-nagarajan.github.io/sar-pack-builder/ once GitHub Pages is on. No install, no build, all data inlined.
+
 ## Run it
 
 ```
@@ -10,7 +14,7 @@ python3 pipeline.py   # monitoring rules, cases, fact sheets, baseline drafts ->
 node evalv.js         # tests the checker against clean, reformatted and corrupted drafts -> out/eval.json
 ```
 
-`demo/sar-pack-builder.html` is the published demo page (page body only; it is built by inlining `out/cases.json`, `out/eval.json`, `model_drafts.json` and `verifier.js` into `template.html`).
+`index.html` is the standalone demo (a full HTML page wrapping `demo/sar-pack-builder.html`). `demo/sar-pack-builder.html` is the page body used for the Claude artifact version (it is built by inlining `out/cases.json`, `out/eval.json`, `model_drafts.json` and `verifier.js` into `template.html`).
 
 ## Files
 
@@ -29,4 +33,4 @@ node evalv.js         # tests the checker against clean, reformatted and corrupt
 
 ## Limits
 
-Synthetic data only. No integration with a real case management system. The monitoring rules are a stand-in, not the product. Live model drafting in the demo was not tested at build time.
+Synthetic data only. The synthetic bank, amounts and rule R1 (cash just under a reporting threshold) are modelled on US reporting; the UKFIU profile switches the filing checklist (glossary codes, DAML decision), not the monitoring rules. No integration with a real case management system. The monitoring rules are a stand-in, not the product. Live model drafting only appears inside the Claude artifact version; the standalone page shows the three committed model drafts.
