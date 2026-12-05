@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAR Pack Builder · Brief</title>
+<meta name="description" content="One-page brief by Shri Nagarajan on checking AI-drafted SAR narratives against the evidence.">
+<style>
+:root{--bg:#fff;--text:#2c333a;--strong:#141a20;--muted:#5d6975;--line:#e4e8eb;--accent:#0b5f70;--soft:#f4f6f7}
+@media (prefers-color-scheme:dark){:root{--bg:#14181c;--text:#d6dbe0;--strong:#f4f6f8;--muted:#a1aab3;--line:#2a3037;--accent:#5fb7c8;--soft:#0e1114}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--soft);color:var(--text);font:15.5px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+.page{max-width:740px;margin:32px auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:40px 48px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:20px}
+h1{font-size:26px;line-height:1.2;color:var(--strong);margin:0 0 4px;letter-spacing:-.01em}
+.meta{color:var(--muted);font-size:13.5px}
+.btn{display:inline-block;font-weight:600;font-size:14px;color:#fff;background:var(--accent);border-radius:8px;padding:9px 16px;text-decoration:none;white-space:nowrap}
+a{color:var(--accent)}
+a:focus-visible,.btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+h2{font-size:14px;color:var(--strong);margin:22px 0 6px;font-weight:700}
+p{margin:0 0 10px}
+.lead{font-size:17px;color:var(--strong)}
+ul,ol{margin:0 0 10px;padding-left:20px}li{margin-bottom:5px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:6px 0 12px}
+.nums div{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.nums b{display:block;font-size:20px;color:var(--strong)}
+.nums span{font-size:13px;color:var(--muted)}
+footer{border-top:1px solid var(--line);margin-top:24px;padding-top:12px;color:var(--muted);font-size:13px}
+@media (max-width:640px){.page{margin:0;border:0;border-radius:0;padding:24px 18px}h1{font-size:22px}.nums{grid-template-columns:1fr}}
+@media print{body{background:#fff}.page{margin:0;border:0;padding:0}.btn{display:none}}
+</style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <div>
+      <h1>SAR Pack Builder</h1>
+      <div class="meta">One-page brief · Shri Nagarajan · December 2026</div>
+    </div>
+    <a class="btn" href="index.html">Open the prototype</a>
+  </header>
+  <p class="lead">Investigators spend a big part of their day writing cases up. A language model can draft that narrative in seconds, but a suspicious activity report with one wrong amount or date in it is worse than a slow one. So I asked a narrower question: can you check a model's draft against the evidence well enough to trust it as a first draft?</p>
+
+  <h2>What I built</h2>
+  <p>A synthetic bank with planted structuring, money mule, layering and dormant-account patterns, plus legitimate businesses that look suspicious but aren't. Five stand-in monitoring rules turn alerts into cases, and each case into numbered facts linked to the source transactions. A model drafts the narrative, citing those facts.</p>
+  <p>Then a checker reads every sentence, pulls out each amount, count, date and name, and confirms it appears in the facts that sentence cites. The investigator sees what's verified, what needs a look, and makes the call.</p>
+
+  <h2>What I found</h2>
+  <div class="nums">
+    <div><b>97%</b><span>of planted factual errors caught (459 of 473)</span></div>
+    <div><b>1 in 31</b><span>false alarms on free-written prose, none on templates</span></div>
+    <div><b>0 of 246</b><span>invented claims with no number or name caught</span></div>
+  </div>
+  <p>That last number is the honest limit. "The customer appeared nervous" has nothing in it to check, so it sails through. It's why a person still signs off, and it's the next thing I'd fix: make every sentence cite a fact, and flag any that don't.</p>
+
+  <h2>Try this</h2>
+  <ol>
+    <li>Open a case from the queue and read the drafted narrative.</li>
+    <li>Click a fact to see the transactions behind it.</li>
+    <li>Switch between a SAR and a closure note, and between the US and UK filing checklists.</li>
+  </ol>
+
+  <h2>What I'd do next</h2>
+  <p>Rebuild the synthetic bank in sterling with UK typologies, since rule R1 and the amounts are modelled on US reporting today. Then sit with three investigators, time their own write-ups against checked drafts, and count what each one misses.</p>
+<h2>About me</h2><p>I work in payments product, mostly on the merchant side: authorisation, chargebacks, fraud and how people pay. Before that I worked on AML transaction monitoring and cross-border payments. I build prototypes like this in my own time, because building something is the quickest way I know to find out whether an idea holds up.</p>
+  <footer>Built in my own time on synthetic data. Larchmere Bank and everyone in it are invented. Not connected to any real case management system. Code: <a href="https://github.com/Shrikanth-Nagarajan/sar-pack-builder">github.com/Shrikanth-Nagarajan/sar-pack-builder</a></footer>
+</main>
+</body>
+</html>
